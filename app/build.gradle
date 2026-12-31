@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+def releaseKeystorePath = System.getenv('RTMPBOX_KEYSTORE')
+def releaseKeystorePassword = System.getenv('RTMPBOX_KEYSTORE_PASSWORD')
+def hasReleaseSigning = (releaseKeystorePath && releaseKeystorePassword)
+
 android {
     namespace = 'com.dexnb.rtmpbox'
     compileSdk = 36
@@ -31,10 +35,22 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias 'rtmpbox'
+                keyPassword releaseKeystorePassword
+                storeType 'PKCS12'
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled = false
-            signingConfig = signingConfigs.debug
+            signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
     }
 

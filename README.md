@@ -26,6 +26,9 @@ VLC 等设备拉流。
 2. 允许浏览器/文件管理器“安装未知来源应用”，点击 APK 安装。
 3. 需要 Android 8.0（API 26）或更高，且设备支持 32 位 ARM（`armeabi-v7a`）。
 
+Release APK 使用项目固定的发布签名密钥（保存在仓库 Actions Secrets 中），后续版本
+可以覆盖安装，不需要先卸载旧版本。
+
 ## 使用
 
 1. 打开 **RTMP Box**，应用会自动启动服务，状态显示“RTMP 服务运行中”。
@@ -80,6 +83,10 @@ RTMP over TCP 本身不是“超低延迟”协议，端到端通常仍在数百
 - CMake `3.22.1`
 - Gradle 9.9.4（仓库自带 wrapper）
 
+发布签名（可选）：在仓库 Actions Secrets 中配置
+`RTMPBOX_KEYSTORE_BASE64`（PKCS12 密钥库的 base64）与
+`RTMPBOX_KEYSTORE_PASSWORD`，别名固定为 `rtmpbox`。未配置时回退到调试签名。
+
 ```bash
 ./gradlew :app:assembleRelease
 # 产物：app/build/outputs/apk/release/app-armeabi-v7a-release.apk
@@ -105,7 +112,7 @@ GitHub Actions（`.github/workflows/build.yml`）会在 push/tag 时自动安装
 - RTMP 没有鉴权、没有加密：请只在可信 Wi-Fi/热点中使用，不要暴露到公网。
 - 单路流、一个发布者；不录制、不转码、不提供 HLS/RTMP 鉴权。
 - 换端口或停止服务会断开当前推流和观看连接。
-- 应用内播放器使用 LibVLC，APK 体积较大（约 30–60MB）。
+- 应用内播放器使用 LibVLC，APK 体积较大（约 22MB）。
 - 不支持系统“开机自启”，只保证**打开应用**后自动启动。
 
 ## 许可

@@ -46,7 +46,7 @@ jobs:
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" \
             "ndk;27.0.12077973" "cmake;3.22.1"
 
-      - name: Generate debug signing keystore
+      - name: Generate fallback debug signing keystore
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
@@ -56,6 +56,21 @@ jobs:
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Decode persistent release signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.RTMPBOX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RTMPBOX_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/rtmpbox-release.p12"
+            echo "RTMPBOX_KEYSTORE=$RUNNER_TEMP/rtmpbox-release.p12" >> "$GITHUB_ENV"
+            echo "RTMPBOX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "Release APK will be signed with the persistent project key"
+          else
+            echo "::warning::Release signing secrets are missing; release APK will use debug signing"
           fi
 
       - name: Build the armv7 release APK
@@ -74,6 +89,15 @@ jobs:
           fi
           echo "APK=$APK"
           ls -lh "$APK"
+          echo "--- APK manifest summary ---"
+          BADGING="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -E '^(package|sdkVersion|targetSdkVersion|native-code):' || true
+          printf '%s\n' "$BADGING" | grep -q "sdkVersion:'26'" || {
+            echo "minSdk is not 26" >&2
+            exit 1
+          }
+          echo "--- APK signature ---"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
           echo "--- packaged native libraries ---"
           unzip -l "$APK" | grep 'lib/' || true
           ABIS="$(unzip -Z1 "$APK" | grep '^lib/' | cut -d/ -f2 | sort -u)"
