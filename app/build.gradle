@@ -47,15 +47,6 @@ android {
         viewBinding = true
     }
 
-    splits {
-        abi {
-            enable = true
-            reset()
-            include 'armeabi-v7a'
-            universalApk = false
-        }
-    }
-
     packaging {
         jniLibs {
             useLegacyPackaging = true
