@@ -128,5 +128,16 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: RTMP Box ${{ env.APP_VERSION }} · armv7 · Android 8+
+          body: |
+            RTMP Box 1.0.0（armeabi-v7a，Android 8.0+）
+
+            - 打开应用即自动启动内置 RTMP 服务，默认端口 1935。
+            - OBS 服务器填 `rtmp://<设备IP>:1935/live`，串流密钥留空或任意填写。
+            - VLC / 本应用观看地址：`rtmp://<设备IP>:1935/live/play`。
+            - 应用会列出本机和局域网 IP，并在检测到推流后直接显示视频画面。
+            - 使用固定发布签名密钥，后续版本可覆盖安装。
+
+            CI 已通过 FFmpeg 推流/拉流测试，并校验了 APK 的 armv7 ABI、minSdk 26、
+            JNI 导出符号和签名。尚未在真实 ARMv7 安卓设备上运行验证。
           files: dist/RTMPBox-${{ env.APP_VERSION }}-armv7.apk
-          generate_release_notes: true
