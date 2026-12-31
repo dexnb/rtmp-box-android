@@ -89,7 +89,7 @@ RTMP over TCP 本身不是“超低延迟”协议，端到端通常仍在数百
 
 ```bash
 ./gradlew :app:assembleRelease
-# 产物：app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+# 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
 GitHub Actions（`.github/workflows/build.yml`）会在 push/tag 时自动安装 SDK 并
@@ -102,7 +102,9 @@ GitHub Actions（`.github/workflows/build.yml`）会在 push/tag 时自动安装
 - 服务端逻辑：宿主 FFmpeg 推流（一个密钥）→ 播放（另一个密钥）通过，证明密钥被
   忽略。
 - APK：由 GitHub Actions 使用官方 Android SDK/NDK 完整编译，构建时会检查 APK 内
-  只含 `armeabi-v7a`、JNI 符号导出正常。
+  只含 `armeabi-v7a`、minSdk 26、JNI 符号导出正常，并用 `apksigner` 校验签名。
+- FFmpeg 推流/拉流测试还确认：不同密钥、观看地址不带路径、推流地址带空路径
+  都可以正常工作。
 - **尚未在真实 ARMv7 安卓设备上做运行验证**。请在真机确认 OBS 推流、应用内画面、
   VLC 拉流、后台与通知行为。
 
