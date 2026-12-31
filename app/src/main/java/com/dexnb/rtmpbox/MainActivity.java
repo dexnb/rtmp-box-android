@@ -18,11 +18,15 @@ import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -204,7 +208,7 @@ public class MainActivity extends AppCompatActivity {
 		port = prefs.getInt(PREF_PORT, DEFAULT_PORT);
 		if (port < 1024 || port > 65535)
 			port = DEFAULT_PORT;
-		binding.portInput.setText(String.valueOf(port));
+		binding.portButton.setText("修改端口（" + port + "）");
 	}
 
 	private void savePort() {
@@ -256,7 +260,7 @@ public class MainActivity extends AppCompatActivity {
 
 	private void bindButtons() {
 		binding.toggleServer.setOnClickListener(v -> toggleServer());
-		binding.applyPort.setOnClickListener(v -> applyPort());
+		binding.portButton.setOnClickListener(v -> showPortDialog());
 		binding.refreshAddresses.setOnClickListener(
 			v -> renderAddresses());
 		binding.fullscreenButton.setOnClickListener(
@@ -278,7 +282,6 @@ public class MainActivity extends AppCompatActivity {
 			return;
 		fullscreenMode = true;
 		hideKeyboard();
-		binding.portInput.clearFocus();
 		binding.header.setVisibility(View.GONE);
 		binding.controlsScroll.setVisibility(View.GONE);
 
@@ -396,7 +399,6 @@ public class MainActivity extends AppCompatActivity {
 			int active = RtmpServer.activePort();
 			if (active > 0 && active != port) {
 				port = active;
-				binding.portInput.setText(String.valueOf(port));
 				savePort();
 			}
 			ensureServiceRunning();
@@ -456,8 +458,6 @@ public class MainActivity extends AppCompatActivity {
 				int active = RtmpServer.activePort();
 				if (active > 0 && active != port) {
 					port = active;
-					binding.portInput.setText(
-						String.valueOf(port));
 					savePort();
 					renderAddresses();
 				}
@@ -592,19 +592,63 @@ public class MainActivity extends AppCompatActivity {
 		syncServerUi();
 	}
 
-	private void applyPort() {
-		String raw = binding.portInput.getText().toString().trim();
-		int newPort;
-		try {
-			newPort = Integer.parseInt(raw);
-		} catch (NumberFormatException error) {
-			newPort = -1;
-		}
+	private void showPortDialog() {
+		View content = getLayoutInflater().inflate(
+			R.layout.dialog_port, null);
+		final EditText input =
+			content.findViewById(R.id.dialogPortInput);
+		input.setText(String.valueOf(port));
+		input.setSelection(input.getText().length());
+
+		final AlertDialog dialog = new AlertDialog.Builder(this)
+			.setTitle("修改端口")
+			.setView(content)
+			.setPositiveButton("应用", null)
+			.setNegativeButton("取消", null)
+			.create();
+
+		dialog.setOnShowListener(ignored -> {
+			Button apply = dialog.getButton(
+				AlertDialog.BUTTON_POSITIVE);
+			apply.setOnClickListener(v -> {
+				String raw = input.getText().toString().trim();
+				int newPort;
+				try {
+					newPort = Integer.parseInt(raw);
+				} catch (NumberFormatException error) {
+					newPort = -1;
+				}
+				if (newPort < 1024 || newPort > 65535) {
+					input.setError("端口范围 1024–65535");
+					return;
+				}
+				dialog.dismiss();
+				applyPortValue(newPort);
+			});
+			input.requestFocus();
+			if (dialog.getWindow() != null)
+				dialog.getWindow().setSoftInputMode(
+					WindowManager.LayoutParams
+						.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+		});
+
+		input.setOnEditorActionListener((v, actionId, event) -> {
+			if (actionId != EditorInfo.IME_ACTION_DONE)
+				return false;
+			Button apply =
+				dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+			if (apply != null && dialog.isShowing())
+				apply.performClick();
+			return true;
+		});
+		dialog.show();
+	}
+
+	private void applyPortValue(int newPort) {
 		if (newPort < 1024 || newPort > 65535) {
 			Toast.makeText(this, "端口范围 1024–65535",
 				       Toast.LENGTH_SHORT)
 				.show();
-			binding.portInput.setText(String.valueOf(port));
 			return;
 		}
 		if (newPort == port)
@@ -613,8 +657,8 @@ public class MainActivity extends AppCompatActivity {
 		if (!serverRunning) {
 			port = newPort;
 			savePort();
-			binding.portInput.setText(String.valueOf(port));
 			renderAddresses();
+			syncServerUi();
 			return;
 		}
 
@@ -638,7 +682,6 @@ public class MainActivity extends AppCompatActivity {
 			savePort();
 			serverRunning = true;
 			serverError = null;
-			binding.portInput.setText(String.valueOf(port));
 			ensureServiceRunning();
 		} else {
 			boolean restored;
@@ -660,13 +703,13 @@ public class MainActivity extends AppCompatActivity {
 				serverError = "端口 " + newPort + " 与 " +
 					      oldPort + " 均启动失败";
 			}
-			binding.portInput.setText(String.valueOf(port));
 		}
 		renderAddresses();
 		syncServerUi();
 	}
 
 	private void syncServerUi() {
+		binding.portButton.setText("修改端口（" + port + "）");
 		if (serverRunning) {
 			binding.serverStatus.setText(
 				"● RTMP 服务运行中 · 端口 " + port);
