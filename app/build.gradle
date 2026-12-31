@@ -1,0 +1,69 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace = 'com.dexnb.rtmpbox'
+    compileSdk = 36
+    buildToolsVersion = '36.0.0'
+    ndkVersion = '27.0.12077973'
+
+    defaultConfig {
+        applicationId = 'com.dexnb.rtmpbox'
+        minSdk = 21
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0.0'
+
+        ndk {
+            abiFilters 'armeabi-v7a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file('src/main/cpp/CMakeLists.txt')
+            version = '3.22.1'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        viewBinding = true
+    }
+
+    splits {
+        abi {
+            enable = true
+            reset()
+            include 'armeabi-v7a'
+            universalApk = false
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'org.videolan.android:libvlc-all:3.6.5'
+}

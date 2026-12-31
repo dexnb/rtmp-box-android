@@ -1,0 +1,108 @@
+name: Build RTMP Box APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      APP_VERSION: 1.0.0
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f -print -quit)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          export ANDROID_HOME="$SDK_ROOT"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" \
+            "ndk;27.0.12077973" "cmake;3.22.1"
+
+      - name: Generate debug signing keystore
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build the armv7 release APK
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Inspect and stage the APK
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -name '*.apk' -type f | head -n1)"
+          if [ -z "$APK" ]; then
+            echo "No release APK was produced" >&2
+            exit 1
+          fi
+          echo "APK=$APK"
+          ls -lh "$APK"
+          echo "--- packaged native libraries ---"
+          unzip -l "$APK" | grep 'lib/' || true
+          ABIS="$(unzip -Z1 "$APK" | grep '^lib/' | cut -d/ -f2 | sort -u)"
+          echo "Packaged ABIs: $ABIS"
+          if [ "$ABIS" != "armeabi-v7a" ]; then
+            echo "Unexpected ABI set in the APK: $ABIS" >&2
+            exit 1
+          fi
+          unzip -p "$APK" lib/armeabi-v7a/librtmpbox.so > "$RUNNER_TEMP/librtmpbox.so"
+          echo "--- exported JNI symbols ---"
+          readelf -Ws "$RUNNER_TEMP/librtmpbox.so" | \
+            grep 'Java_com_dexnb_rtmpbox_RtmpServer_' || {
+              echo "JNI bridge symbols missing" >&2
+              exit 1
+            }
+          mkdir -p dist
+          cp "$APK" "dist/RTMPBox-${APP_VERSION}-armv7.apk"
+          ls -lh dist
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtmp-box-apk
+          path: dist/RTMPBox-${{ env.APP_VERSION }}-armv7.apk
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/RTMPBox-${{ env.APP_VERSION }}-armv7.apk
+          generate_release_notes: true
