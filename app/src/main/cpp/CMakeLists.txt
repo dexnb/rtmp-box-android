@@ -19,6 +19,11 @@ target_compile_options(rtmpbox PRIVATE
   -Wall
   -Wextra
   -Wno-unused-parameter
+  -fvisibility=hidden
+)
+
+target_link_options(rtmpbox PRIVATE
+  -Wl,--exclude-libs,ALL
 )
 
 target_link_libraries(rtmpbox PRIVATE log)

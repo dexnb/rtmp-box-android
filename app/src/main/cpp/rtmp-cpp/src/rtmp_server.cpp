@@ -531,6 +531,7 @@ bool RTMPSession::receiveChunk() {
 bool RTMPSession::sendChunk(uint32_t csid, uint32_t timestamp, uint8_t msg_type,
                             uint32_t stream_id,
                             const std::vector<uint8_t> &data) {
+  std::lock_guard<std::mutex> lock(send_mutex);
   size_t sent = 0;
   bool first = true;
   while (sent < data.size()) {

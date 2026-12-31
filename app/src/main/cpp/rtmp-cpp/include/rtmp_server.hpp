@@ -253,6 +253,9 @@ private:
   StreamInfo stream_info;
   std::queue<RTMPMessage> message_queue;
   std::mutex queue_mutex;
+  // Serializes RTMP frames written by different threads: the relay thread
+  // (publisher), this session's own control responses, and GOP cache replay.
+  std::mutex send_mutex;
   StreamStatistics stats;
   std::chrono::steady_clock::time_point last_activity;
 
