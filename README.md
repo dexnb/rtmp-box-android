@@ -24,7 +24,7 @@ VLC 等设备拉流。
 1. 从 [Releases](https://github.com/dexnb/rtmp-box-android/releases) 下载
    `RTMPBox-<版本>-armv7.apk`。
 2. 允许浏览器/文件管理器“安装未知来源应用”，点击 APK 安装。
-3. 需要 Android 6.0（API 23）或更高，且设备支持 32 位 ARM（`armeabi-v7a`）。
+3. 需要 Android 8.0（API 26）或更高，且设备支持 32 位 ARM（`armeabi-v7a`）。
 
 ## 使用
 
