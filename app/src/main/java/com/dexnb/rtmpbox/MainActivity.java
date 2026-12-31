@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,10 +14,15 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.util.DisplayMetrics;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -24,6 +30,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.dexnb.rtmpbox.databinding.ActivityMainBinding;
 import com.dexnb.rtmpbox.databinding.ItemAddressBinding;
@@ -51,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
 	private static final long POLL_INTERVAL_MS = 500L;
 	private static final long PLAYER_RETRY_MS = 2000L;
 	private static final int REQUEST_POST_NOTIFICATIONS = 42;
+	private static final String STATE_FULLSCREEN = "fullscreen";
 
 	private ActivityMainBinding binding;
 	private LibVLC libVlc;
@@ -65,6 +73,13 @@ public class MainActivity extends AppCompatActivity {
 	private long nextPlayerAttemptAt = 0L;
 	private String serverError;
 	private String lastHint;
+	private boolean fullscreenMode = false;
+	private OnBackPressedCallback fullscreenBackCallback;
+
+	private final Runnable hideFullscreenHintRunnable = () -> {
+		if (binding != null)
+			binding.fullscreenHint.setVisibility(View.GONE);
+	};
 
 	private final Runnable pollRunnable = new Runnable() {
 		@Override
@@ -94,13 +109,35 @@ public class MainActivity extends AppCompatActivity {
 		renderAddresses();
 		requestNotificationPermissionIfNeeded();
 		startPolling();
-		binding.scrollRoot.requestFocus();
+		applyVideoFrameSize();
+
+		fullscreenBackCallback = new OnBackPressedCallback(false) {
+			@Override
+			public void handleOnBackPressed() {
+				if (fullscreenMode)
+					exitFullscreen();
+			}
+		};
+		getOnBackPressedDispatcher().addCallback(
+			this, fullscreenBackCallback);
+
+		final boolean restoreFullscreen =
+			savedInstanceState != null &&
+			savedInstanceState.getBoolean(STATE_FULLSCREEN, false);
+		binding.videoFrame.post(() -> {
+			if (restoreFullscreen)
+				enterFullscreen();
+			else
+				binding.videoFrame.requestFocus();
+		});
 	}
 
 	@Override
 	protected void onResume() {
 		super.onResume();
 		renderAddresses();
+		if (!fullscreenMode)
+			applyVideoFrameSize();
 		startPolling();
 	}
 
@@ -114,6 +151,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onDestroy() {
 		stopPolling();
+		handler.removeCallbacks(hideFullscreenHintRunnable);
 		if (mediaPlayer != null) {
 			try {
 				mediaPlayer.stop();
@@ -131,9 +169,26 @@ public class MainActivity extends AppCompatActivity {
 		super.onDestroy();
 	}
 
+	@Override
+	protected void onSaveInstanceState(Bundle outState) {
+		super.onSaveInstanceState(outState);
+		outState.putBoolean(STATE_FULLSCREEN, fullscreenMode);
+	}
+
+	@Override
+	public void onConfigurationChanged(Configuration newConfig) {
+		super.onConfigurationChanged(newConfig);
+		applyVideoFrameSize();
+		ViewCompat.requestApplyInsets(binding.rootLayout);
+	}
+
 	private void applySystemBarInsets() {
 		ViewCompat.setOnApplyWindowInsetsListener(
 			binding.getRoot(), (view, insets) -> {
+				if (fullscreenMode) {
+					view.setPadding(0, 0, 0, 0);
+					return insets;
+				}
 				Insets bars = insets.getInsets(
 					WindowInsetsCompat.Type.systemBars() |
 					WindowInsetsCompat.Type.displayCutout());
@@ -204,6 +259,127 @@ public class MainActivity extends AppCompatActivity {
 		binding.applyPort.setOnClickListener(v -> applyPort());
 		binding.refreshAddresses.setOnClickListener(
 			v -> renderAddresses());
+		binding.fullscreenButton.setOnClickListener(
+			v -> enterFullscreen());
+		View.OnClickListener videoClick = v -> toggleFullscreen();
+		binding.videoFrame.setOnClickListener(videoClick);
+		binding.videoLayout.setOnClickListener(videoClick);
+	}
+
+	private void toggleFullscreen() {
+		if (fullscreenMode)
+			exitFullscreen();
+		else
+			enterFullscreen();
+	}
+
+	private void enterFullscreen() {
+		if (fullscreenMode)
+			return;
+		fullscreenMode = true;
+		hideKeyboard();
+		binding.portInput.clearFocus();
+		binding.header.setVisibility(View.GONE);
+		binding.controlsScroll.setVisibility(View.GONE);
+
+		ViewGroup.LayoutParams params =
+			binding.videoFrame.getLayoutParams();
+		params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+		params.height = 0;
+		if (params instanceof LinearLayout.LayoutParams)
+			((LinearLayout.LayoutParams)params).weight = 1f;
+		binding.videoFrame.setLayoutParams(params);
+
+		// A focus outline is helpful while navigating, but distracting while
+		// watching a fullscreen stream.
+		binding.videoFrame.setForeground(null);
+		if (fullscreenBackCallback != null)
+			fullscreenBackCallback.setEnabled(true);
+		ViewCompat.requestApplyInsets(binding.rootLayout);
+
+		WindowInsetsControllerCompat controller =
+			WindowCompat.getInsetsController(
+				getWindow(), getWindow().getDecorView());
+		controller.setSystemBarsBehavior(
+			WindowInsetsControllerCompat
+				.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+		controller.hide(WindowInsetsCompat.Type.systemBars());
+
+		showFullscreenHint();
+		binding.videoFrame.requestFocus();
+	}
+
+	private void exitFullscreen() {
+		if (!fullscreenMode)
+			return;
+		fullscreenMode = false;
+		if (fullscreenBackCallback != null)
+			fullscreenBackCallback.setEnabled(false);
+		binding.header.setVisibility(View.VISIBLE);
+		binding.controlsScroll.setVisibility(View.VISIBLE);
+		applyVideoFrameSize();
+		binding.videoFrame.setForeground(ContextCompat.getDrawable(
+			this, R.drawable.fg_video_focus));
+		ViewCompat.requestApplyInsets(binding.rootLayout);
+
+		WindowInsetsControllerCompat controller =
+			WindowCompat.getInsetsController(
+				getWindow(), getWindow().getDecorView());
+		controller.show(WindowInsetsCompat.Type.systemBars());
+
+		hideFullscreenHint();
+		binding.fullscreenButton.post(() -> {
+			if (!fullscreenMode)
+				binding.fullscreenButton.requestFocus();
+		});
+	}
+
+	private void applyVideoFrameSize() {
+		if (fullscreenMode || binding == null)
+			return;
+		ViewGroup.LayoutParams params =
+			binding.videoFrame.getLayoutParams();
+		params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+		params.height = videoHeightPx();
+		if (params instanceof LinearLayout.LayoutParams)
+			((LinearLayout.LayoutParams)params).weight = 0f;
+		binding.videoFrame.setLayoutParams(params);
+	}
+
+	private int videoHeightPx() {
+		DisplayMetrics metrics = getResources().getDisplayMetrics();
+		if (getResources().getConfiguration().orientation ==
+		    Configuration.ORIENTATION_LANDSCAPE) {
+			int halfScreen =
+				(int)(metrics.heightPixels * 0.5f);
+			int maxHeight = (int)(320f * metrics.density);
+			return Math.min(halfScreen, maxHeight);
+		}
+		return (int)(216f * metrics.density);
+	}
+
+	private void showFullscreenHint() {
+		handler.removeCallbacks(hideFullscreenHintRunnable);
+		binding.fullscreenHint.setVisibility(View.VISIBLE);
+		handler.postDelayed(hideFullscreenHintRunnable, 3000L);
+	}
+
+	private void hideFullscreenHint() {
+		handler.removeCallbacks(hideFullscreenHintRunnable);
+		binding.fullscreenHint.setVisibility(View.GONE);
+	}
+
+	private void hideKeyboard() {
+		InputMethodManager manager =
+			(InputMethodManager)getSystemService(
+				Context.INPUT_METHOD_SERVICE);
+		if (manager == null)
+			return;
+		View focused = getCurrentFocus();
+		manager.hideSoftInputFromWindow(
+			focused != null ? focused.getWindowToken()
+					: binding.rootLayout.getWindowToken(),
+			0);
 	}
 
 	private void startServerOnLaunch() {

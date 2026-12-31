@@ -1,38 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/scrollRoot"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
-    android:fillViewport="true"
-    android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:scrollbars="vertical">
+    android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingLeft="14dp"
         android:paddingTop="12dp"
         android:paddingRight="14dp"
-        android:paddingBottom="18dp">
+        android:paddingBottom="4dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="RTMP Box"
-            android:textColor="@color/textPrimary"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="内置 RTMP 服务 · 可直接观看"
-            android:textColor="@color/textSecondary"
-            android:textSize="12sp" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="RTMP Box"
+                    android:textColor="@color/textPrimary"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="内置 RTMP 服务 · 可直接观看"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/fullscreenButton"
+                style="@style/ActionButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="全屏" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/serverStatus"
@@ -41,134 +61,191 @@
             android:layout_marginTop="6dp"
             android:text="正在启动服务…"
             android:textColor="@color/textSecondary"
-            android:textSize="14sp" />
+            android:textSize="15sp" />
+    </LinearLayout>
 
-        <FrameLayout
-            android:id="@+id/videoFrame"
+    <FrameLayout
+        android:id="@+id/videoFrame"
+        android:layout_width="match_parent"
+        android:layout_height="216dp"
+        android:background="#000000"
+        android:clickable="true"
+        android:contentDescription="串流画面，按确认键进入或退出全屏"
+        android:defaultFocusHighlightEnabled="false"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:foreground="@drawable/fg_video_focus">
+
+        <org.videolan.libvlc.util.VLCVideoLayout
+            android:id="@+id/videoLayout"
             android:layout_width="match_parent"
-            android:layout_height="210dp"
-            android:layout_marginTop="10dp"
-            android:background="#000000">
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false" />
 
-            <org.videolan.libvlc.util.VLCVideoLayout
-                android:id="@+id/videoLayout"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+        <TextView
+            android:id="@+id/videoHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="#66000000"
+            android:paddingLeft="10dp"
+            android:paddingTop="6dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="6dp"
+            android:text="等待 OBS 推流…"
+            android:textColor="#B0BEC5"
+            android:textSize="15sp" />
 
-            <TextView
-                android:id="@+id/videoHint"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:background="#66000000"
-                android:paddingLeft="10dp"
-                android:paddingTop="6dp"
-                android:paddingRight="10dp"
-                android:paddingBottom="6dp"
-                android:text="等待 OBS 推流…"
-                android:textColor="#B0BEC5"
-                android:textSize="14sp" />
-        </FrameLayout>
+        <TextView
+            android:id="@+id/fullscreenHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="12dp"
+            android:background="#99000000"
+            android:paddingLeft="10dp"
+            android:paddingTop="6dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="6dp"
+            android:text="按 OK 或返回退出全屏"
+            android:textColor="@color/textPrimary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <ScrollView
+        android:id="@+id/controlsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/bg"
+        android:fillViewport="true"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:scrollbars="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:paddingLeft="14dp"
+            android:paddingTop="10dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="18dp">
+
+            <Button
+                android:id="@+id/toggleServer"
+                style="@style/ActionButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="停止服务" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="监听端口"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/portInput"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_input"
+                    android:gravity="center_vertical"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="5"
+                    android:paddingLeft="8dp"
+                    android:paddingTop="6dp"
+                    android:paddingRight="8dp"
+                    android:paddingBottom="6dp"
+                    android:singleLine="true"
+                    android:text="1935"
+                    android:textColor="@color/textPrimary"
+                    android:textColorHint="@color/textSecondary"
+                    android:textSize="16sp" />
+
+                <Button
+                    android:id="@+id/applyPort"
+                    style="@style/ActionButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="应用端口" />
+            </LinearLayout>
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="监听端口"
+                android:layout_marginTop="10dp"
+                android:lineSpacingExtra="2dp"
+                android:text="OBS 推流：服务器填下方推流地址，串流密钥留空（若必填，任意字符即可）。\n观看：用下方观看地址，本应用或 VLC 均可，无需匹配密钥。"
                 android:textColor="@color/textSecondary"
                 android:textSize="13sp" />
 
-            <EditText
-                android:id="@+id/portInput"
-                android:layout_width="0dp"
+            <TextView
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/accent"
-                android:gravity="center_vertical"
-                android:imeOptions="actionDone"
-                android:importantForAutofill="no"
-                android:inputType="number"
-                android:maxLength="5"
-                android:singleLine="true"
-                android:text="1935"
+                android:layout_marginTop="12dp"
+                android:text="推流 / 观看地址"
                 android:textColor="@color/textPrimary"
-                android:textColorHint="@color/textSecondary"
-                android:textSize="15sp" />
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/addressContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/lanEmptyHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="未检测到局域网地址：请连接 Wi-Fi 或开启热点后点“刷新地址”。"
+                android:textColor="@color/warning"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
             <Button
-                android:id="@+id/applyPort"
+                android:id="@+id/refreshAddresses"
                 style="@style/ActionButton"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="应用端口" />
+                android:layout_marginTop="8dp"
+                android:text="刷新地址" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="2dp"
+                android:text="遥控器：方向键选择，OK 确认；串流画面按 OK 或“全屏”按钮进入全屏，按返回退出。"
+                android:textColor="@color/textSecondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:lineSpacingExtra="2dp"
+                android:text="打开应用即自动启动服务；退到后台时由通知保持运行，可在通知或上方按钮停止。RTMP 没有鉴权/加密，请仅在可信网络中使用。"
+                android:textColor="#78909C"
+                android:textSize="12sp" />
         </LinearLayout>
-
-        <Button
-            android:id="@+id/toggleServer"
-            style="@style/ActionButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="停止服务" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:lineSpacingExtra="2dp"
-            android:text="OBS 推流：服务器填下方推流地址，串流密钥留空（若必填，任意字符即可）。\n观看：用下方观看地址，本应用或 VLC 均可，无需匹配密钥。"
-            android:textColor="@color/textSecondary"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="推流 / 观看地址"
-            android:textColor="@color/textPrimary"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:id="@+id/addressContainer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="vertical" />
-
-        <TextView
-            android:id="@+id/lanEmptyHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="未检测到局域网地址：请连接 Wi-Fi 或开启热点后点“刷新地址”。"
-            android:textColor="@color/warning"
-            android:textSize="12sp"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/refreshAddresses"
-            style="@style/ActionButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="刷新地址" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:lineSpacingExtra="2dp"
-            android:text="打开应用即自动启动服务；退到后台时由通知保持运行，可在通知或上方按钮停止。RTMP 没有鉴权/加密，请仅在可信网络中使用。"
-            android:textColor="#78909C"
-            android:textSize="11sp" />
-    </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</LinearLayout>
